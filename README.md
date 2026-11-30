@@ -56,16 +56,16 @@ contracts/         API and pinned mathematical environment
 seeds/             Repeat-safe development examples and target installation
 tests/             API, persistence, deployment and real-Lean integration tests
 deploy/            CI setup and production release handler
-.github/           Pull request checks, code ownership and deployment workflow
+.github/           Pull request checks and code ownership
 ```
 
-## Contributions and automatic releases
+## Contributions and operator-managed releases
 
 1. Fork, create a branch and submit a pull request.
 2. CI tests the API, frontend syntax and deployment boundaries. Backend, verifier and contract changes also run real Lean integration tests.
 3. The maintainer reviews and merges passing changes.
-4. A tested `main` commit is packaged and sent to the production deployment service.
-5. The server builds an isolated release, waits for an active verification to finish, switches the code, checks the exact commit at `/health`, and rolls back on startup failure.
+4. GitHub does not deploy to production. Merging, pushing or rerunning CI only validates code.
+5. An operator tests and deploys server updates separately, preserving external research data and keeping a code backup for rollback.
 
 Production records, accounts, passwords, compiled caches, installed libraries and private deployment configuration are not part of this repository. Releases use external persistent storage and never copy repository files over research data.
 

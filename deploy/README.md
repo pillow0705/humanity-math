@@ -1,6 +1,6 @@
 # Deployment contract
 
-`CI` validates pull requests and pushes. Only successful `push` runs on `main` can enter the `production` environment and deploy. Fork pull requests do not receive production credentials or execute on production infrastructure.
+`CI` validates pull requests and pushes only. The workflow contains no production deployment job; merges, pushes and CI reruns do not publish application code. Production updates are performed separately by an operator after testing, with a code backup and post-release health checks. The release handler described below remains available for operator use.
 
 ## One-time server configuration
 
@@ -23,18 +23,18 @@ python -m deploy.migrate_lean_environment --data /path/to/private/data-copy
 python -m deploy.migrate_lean_environment --data /path/to/private/data-copy --apply
 ```
 
-Review the counts and run the worker against the copy before applying the same command to persistent data during the cutover. Keep maintenance active until GitHub deploys the new release. The migration archives old target versions and queues the same definitions and propositions in dependency order when they only import other eligible targets. Targets with mismatch flags or unavailable proof dependencies remain available for repair. Old proof sources, IDs, audit reports and cache files are retained. Old compiled proofs cannot earn current-environment coverage or serve as current dependencies. Contributors can reuse the original source when re-verifying against a new target. Existing final problem statements and their historical review receipts are preserved.
+Review the counts and run the worker against the copy before applying the same command to persistent data during the cutover. Keep maintenance active until the operator deploys and verifies the new release. The migration archives old target versions and queues the same definitions and propositions in dependency order when they only import other eligible targets. Targets with mismatch flags or unavailable proof dependencies remain available for repair. Old proof sources, IDs, audit reports and cache files are retained. Old compiled proofs cannot earn current-environment coverage or serve as current dependencies. Contributors can reuse the original source when re-verifying against a new target. Existing final problem statements and their historical review receipts are preserved.
 
 Verify `/health` identifies the merged release, `/api/v1/lean/environment` reports 4.36.0 and the sealed library ID, and the worker can check a target and an exact-target proof against isolated test data. For rollback, restore the prior release and runtime paths together. If the new data migration has already run, restore the pre-cutover backup before reopening submissions, or reconcile intervening writes with the operator before restoring any data.
 
 ## GitHub configuration
 
-Configure the `production` environment to accept **only `main`**. Store `DEPLOY_SSH_KEY` as an environment secret, with `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KNOWN_HOSTS` as environment variables. The known host key must be obtained from an authenticated administrator connection, not trusted from a CI-time key scan.
+The existing `production` environment and deployment settings are dormant. Do not rerun historical workflows that still contain the removed deployment job. If GitHub deployment is restored, restrict the environment to **only `main`**, store `DEPLOY_SSH_KEY` as an environment secret, and configure `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KNOWN_HOSTS`. Obtain the known host key through an authenticated administrator connection.
 
-Protect `main` with required `CI passed` checks and maintainer/code-owner review. Never execute fork code with deployment secrets. Deployments use a concurrency lock and do not cancel a running release midway through its switch.
+Protect `main` with required `CI passed` checks and maintainer/code-owner review. Never execute fork code with deployment secrets. The GitHub workflow does not use these deployment credentials. If GitHub deployment is restored later, require passing CI on main, serialize deployments and do not cancel a running release midway through its switch.
 
 ## Rollback
 
-The automatic handler rolls back failed startup checks. For an operator rollback to a known-good commit, trigger a new main commit reverting the change; it passes through the same CI and deployment checks. An administrator may also restore the previous `current` symlink and runtime environment during an incident, restart the services and inspect `/health`.
+The automatic handler rolls back failed startup checks. For an operator rollback, restore the previous `current` symlink and runtime environment, restart the services and inspect `/health`. Reverting a GitHub commit does not update the server automatically.
 
 A code rollback does not reverse research submissions or schema changes. Changes to persistent records must be backward compatible or follow a separately reviewed migration.
