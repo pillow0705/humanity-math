@@ -540,6 +540,8 @@ def test_irrationality_problems_are_proof_only(client,monkeypatch):
         assert denied.status_code==422 and '-1 is disabled' in denied.text
         assert client.post('/api/v1/problems/'+pid+'/solutions',json=dict(identity,artifact_id='LTEST',proof='Disproof',claims_problem_solved=-1)).status_code==422
         with pytest.raises(ValueError,match='disabled'): research.final_target(p,-1)
+    from apps.api.modules import prompt_profiles
+    monkeypatch.setattr(prompt_profiles,'ACTIVE_PROFILE','standard')
     p=client.get('/api/v1/problems/P003').json()
     assert p['research_policy']['disprove_probability']==0.3
     assert research.assign_direction(p)=='disprove'  # draw 9 remains selected
