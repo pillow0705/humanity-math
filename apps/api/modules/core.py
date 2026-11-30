@@ -15,7 +15,7 @@ def check_research_time(tx,body):
     remaining=math.ceil(INSIGHT_MIN_SECONDS-(time.time()-started))
     if remaining>0:
         from apps.api.modules.prompt_profiles import text,format_paths
-        prompt=format_paths(text('insight_early_submission',t['problem_id']))
+        prompt=format_paths(text('insight_early_submission',t['problem_id'],task=t))
         raise HTTPException(429,dict(code='research_time_remaining',minimum_research_seconds=INSIGHT_MIN_SECONDS,retry_after_seconds=remaining,message='Continue research on this task before submitting your Insight.',research_prompt=prompt,task_id=t['id']),headers={'Retry-After':str(remaining)})
 
 

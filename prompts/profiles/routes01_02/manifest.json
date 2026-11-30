@@ -1,0 +1,29 @@
+{
+  "profile": "routes01_02",
+  "problem_id": "P003",
+  "graph_ids": [
+    "windows",
+    "descent"
+  ],
+  "base_commit": "a69064a91979ca9051f6542ccc99521f490216f7",
+  "base_sha256": {
+    "insight_explore": "d91af7a4dd106502b3a3d6491cca442350f27db0b71ad1eee2d75d7efe07faaf",
+    "insight_early_submission": "dd125db3b24c4383f79afa59c4e5a5969810c73236a36c0f298fc4e1174ee14d",
+    "research_synthesis": "8601c60de99d8c0ce441fffd82b1648de81758de0ea690c66b7589e411c2d80f",
+    "research_synthesis_early_submission": "cb66dc54df77609d24f26b44fdc2fdc0e82ff77c74fb65859686d4a0121a727b",
+    "insight_review": "3368d6d11c588a1af83acb941b666da5a3aa392735dcfb65c0e5aee793096e13",
+    "lean_target": "50ed0fb793b4eb49a0015937a75adf5448d122faaf91adb81f3b8df53b76215e",
+    "lean_target_alignment": "494ac0621e03ab1057eb05b5573aa3ce1db10a1560bf79df813ced5ac030c49b",
+    "lean_work": "cdfca8e60d15662a23f38816209c3bc53d713dd4cf55efdd9a7a185f1e67428b"
+  },
+  "files": {
+    "insight_explore": "insight_explore.md",
+    "insight_early_submission": "insight_early_submission.md",
+    "research_synthesis": "research_synthesis.md",
+    "research_synthesis_early_submission": "research_synthesis_early_submission.md",
+    "insight_review": "insight_review.md",
+    "lean_target": "lean_target.md",
+    "lean_target_alignment": "lean_target_alignment.md",
+    "lean_work": "lean_work.md"
+  }
+}
