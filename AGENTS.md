@@ -8,4 +8,4 @@ Read README.md and CONTRIBUTING.md before changing code.
 - The production Lean/Mathlib version is pinned. Do not upgrade it as part of an unrelated change.
 - Run API, store and release tests; run real Lean integration tests for verifier or formal-contract changes.
 - PR checks run on disposable GitHub-hosted runners. Never run untrusted PR code on production or grant it deployment secrets.
-- Production deployment happens only after a passing main-branch CI run. Deployment infrastructure is installed separately and is not automatically replaced by repository code.
+- GitHub CI does not deploy production code. Operator-managed releases require appropriate tests, a code backup and post-release health checks. Deployment infrastructure is installed separately and is not automatically replaced by repository code.
