@@ -3,8 +3,10 @@ import secrets
 
 def research_policy(problem):
     prove_only=(problem or {}).get('id') in ('P007','P009')
-    return dict(prove_probability=1.0 if prove_only else 0.7,
-                disprove_probability=0.0 if prove_only else 0.3,
+    from apps.api.modules.prompt_profiles import selected
+    campaign_prove=(problem or {}).get('id')=='P003' and selected('P003')=='route03'
+    return dict(prove_probability=1.0 if prove_only or campaign_prove else 0.7,
+                disprove_probability=0.0 if prove_only or campaign_prove else 0.3,
                 allowed_completion_claims=[0,1] if prove_only else [-1,0,1])
 
 ENGLISH_PROBLEMS={
