@@ -49,21 +49,38 @@ def weighted_sample(items,weights,count):
     # Exponential races give weighted sampling without replacement.
     return [x for _,_,x in sorted((-math.log(max(RNG.random(),1e-300))/w,n,x) for n,(x,w) in enumerate(zip(items,weights)))[:count]]
 
-def recommend(tx,problem_id,prefix='',kind='insights',surface='recommendations',sample_size=CATALOG_SIZE):
+def recommend(tx,problem_id,prefix='',kind='insights',surface='recommendations',sample_size=CATALOG_SIZE,focus_graph_id=None):
     scores=Scores(tx)
     items=[x for x in tx.all(kind) if x['problem_id']==problem_id and x['id'] not in scores.superseded and x['id'] not in scores.withdrawn]
-    selected=weighted_sample(items,[weight(scores,x)['weight'] for x in items],sample_size)
+    from apps.api.modules.prompt_profiles import selected as prompt_profile,related_insights,route_ids
+    focused=prompt_profile(problem_id)=='routes01_02'
+    related=related_insights(tx,problem_id,scores,focus_graph_id) if focused else {}
+    if focused:
+        preferred=[x for x in items if x['id'] in related];other=[x for x in items if x['id'] not in related]
+        if len(items)<=sample_size:
+            chosen=preferred+other
+        else:
+            def sample(pool,count):return weighted_sample(pool,[weight(scores,x)['weight'] for x in pool],count) if count else []
+            first=sample(preferred,min(len(preferred),math.ceil(sample_size*0.7)))
+            rest=sample(other,min(len(other),sample_size-len(first)))
+            taken={x['id'] for x in first+rest}
+            extra=sample([x for x in preferred if x['id'] not in taken],sample_size-len(first)-len(rest))
+            chosen=first+extra+rest
+    else:chosen=weighted_sample(items,[weight(scores,x)['weight'] for x in items],sample_size)
     result=[]
-    for x in selected:
+    for x in chosen:
         factors=weight(scores,x); exposure=record(tx,surface,x['id'])
         summary=x.get('claim',x.get('summary',''))
         result.append(dict(id=x['id'],title=x['title'],type='insight',
                            summary=summary[:800],summary_truncated=len(summary)>800,
                            claims_problem_solved=x.get('claims_problem_solved',0),detail_url=prefix+'/api/v1/'+kind+'/'+x['id'],
                            **{k:round(v,6) for k,v in factors.items()},previous_exposures=exposure['count'],
-                           reason='All available results' if len(items)<=sample_size else 'Weighted random sample'))
+                           reason='Route-related priority' if x['id'] in related else 'Global library sample' if focused else 'All available results' if len(items)<=sample_size else 'Weighted random sample',
+                           **(dict(related_to_focus=x['id'] in related,focus_relationship=related.get(x['id'])) if focused else {})))
         note(tx,surface,x['id'])
-    return dict(algorithm=ALGORITHM,kind=kind,total_available=len(items),items=result,policy=policy(sample_size))
+    settings=policy(sample_size)
+    if focused:settings.update(focus_graph_ids=[focus_graph_id] if focus_graph_id in route_ids(problem_id) else route_ids(problem_id),related_slot_share=0.7,related_available=len(related),selection='Reserve up to 70% of slots for route-related results, fill remaining slots globally, and spill over shortages; use existing bounded quality weights within groups. Small catalogs include all results, related first.')
+    return dict(algorithm='route-focused-sample-v1' if focused else ALGORITHM,kind=kind,total_available=len(items),items=result,policy=settings)
 
 def dependency_depths(scores):
     """Longest citation distance from a result to each of its prerequisites."""

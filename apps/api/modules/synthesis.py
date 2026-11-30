@@ -104,7 +104,7 @@ def submit_plan(tx,body):
     remaining=math.ceil(MIN_RESEARCH_SECONDS-(time.time()-started))
     if remaining>0:
         from apps.api.modules.prompt_profiles import text,format_paths
-        prompt=format_paths(text('research_synthesis_early_submission',pid))
+        prompt=format_paths(text('research_synthesis_early_submission',pid,task=t))
         raise HTTPException(429,dict(code='roadmap_research_time_remaining',minimum_research_seconds=MIN_RESEARCH_SECONDS,retry_after_seconds=remaining,message='Spend at least five minutes carefully researching and refining this shared roadmap under the current lease.',research_prompt=prompt,task_id=t['id']),headers={'Retry-After':str(remaining)})
     current=get_guide(tx,pid)
     if body['base_hash']!=t.get('synthesis_base_hash') or body['base_hash']!=current['content_hash']:raise HTTPException(409,'The shared guide changed after this task was claimed. Reload it and claim a fresh editing lease.')

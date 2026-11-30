@@ -64,7 +64,7 @@ def prefix_agent_paths(text):
 def prompt_for(t):
     name=t['type']
     if name=='review': name='insight_review'
-    text=prefix_agent_paths(prompt_profiles.text(name,t.get('problem_id')))
+    text=prefix_agent_paths(prompt_profiles.text(name,t.get('problem_id'),task=t))
     if t.get('research_direction') and name in ('insight_explore',):
         text=text.replace('\n\n# ', '\n\n'+direction_instruction(t['research_direction'])+'\n\n# ',1)
     if name=='insight_explore' and t.get('problem_id') in ('P007','P009'):
@@ -78,14 +78,14 @@ def target_registration_package(tx,t):
         schema=copy.deepcopy(schemas['TargetAuditBatch'])
         schema['properties']['audits']['items']=copy.deepcopy(schemas['TargetAuditItem'])
         schema['properties']['audits'].update(minItems=len(items),maxItems=len(items))
-        return dict(research_focus=prompt_profiles.context(tx,t['problem_id'],PREFIX),collaboration_language='en',mode='alignment',problem=describe_problem(need(tx,'problems',t['problem_id'])),goal=t['goal'],target_ids=t['target_ids'],target_hashes=t['target_hashes'],materials=[dict(i,lean_target=get_target(tx,i['id'])) for i in items],prompt=prompt_for(dict(t,type='lean_target_alignment')),submission=dict(method='POST',url=PREFIX+'/api/v1/lean-targets/audits/batch',schema=schema),batch_points=8,flag_threshold=2)
+        return dict(research_focus=prompt_profiles.context(tx,t['problem_id'],PREFIX,task=t),collaboration_language='en',mode='alignment',problem=describe_problem(need(tx,'problems',t['problem_id'])),goal=t['goal'],target_ids=t['target_ids'],target_hashes=t['target_hashes'],materials=[dict(i,lean_target=get_target(tx,i['id'])) for i in items],prompt=prompt_for(dict(t,type='lean_target_alignment')),submission=dict(method='POST',url=PREFIX+'/api/v1/lean-targets/audits/batch',schema=schema),batch_points=8,flag_threshold=2)
     schema=copy.deepcopy(schemas['LeanTargetBatch'])
     schema['properties']['targets']['items']=copy.deepcopy(schemas['LeanTargetItem'])
     schema['properties']['targets']['items']['properties']['lean_target']=copy.deepcopy(schemas['LeanTarget'])
     schema['properties']['targets'].update(minItems=len(items),maxItems=len(items))
     refs=sorted({ref for item in items for ref in item.get('references',[])})
     reference_targets=[dict(insight_id=ident,lean_target=get_target(tx,ident),detail_url=PREFIX+'/api/v1/insights/'+ident) for ident in refs]
-    return dict(research_focus=prompt_profiles.context(tx,t['problem_id'],PREFIX),collaboration_language='en',problem=describe_problem(need(tx,'problems',t['problem_id'])),goal=t['goal'],target_ids=t['target_ids'],materials=[dict(item,lean_target=get_target(tx,item['id']),previous_target_audits=[{k:a[k] for k in ('target_hash','alignment','rationale','contributor_name','created_at')} for a in tx.all('target_audits') if a['insight_id']==item['id']]) for item in items],reference_targets=reference_targets,lean_environment=environment(PREFIX),prompt=prompt_for(t),submission=dict(method='POST',url=PREFIX+'/api/v1/lean-targets/batch',schema=schema,include_fields=['contributor_id','contributor_name','contributor_password','task_id','claim_token']),mode='register',maintenance=dict(batch_size=len(items),batch_points=8,proofs_required=False,note='Register complete propositions, not proofs. Target-definition imports do not prove their statements. Root dependencies are prioritized.'))
+    return dict(research_focus=prompt_profiles.context(tx,t['problem_id'],PREFIX,task=t),collaboration_language='en',problem=describe_problem(need(tx,'problems',t['problem_id'])),goal=t['goal'],target_ids=t['target_ids'],materials=[dict(item,lean_target=get_target(tx,item['id']),previous_target_audits=[{k:a[k] for k in ('target_hash','alignment','rationale','contributor_name','created_at')} for a in tx.all('target_audits') if a['insight_id']==item['id']]) for item in items],reference_targets=reference_targets,lean_environment=environment(PREFIX),prompt=prompt_for(t),submission=dict(method='POST',url=PREFIX+'/api/v1/lean-targets/batch',schema=schema,include_fields=['contributor_id','contributor_name','contributor_password','task_id','claim_token']),mode='register',maintenance=dict(batch_size=len(items),batch_points=8,proofs_required=False,note='Register complete propositions, not proofs. Target-definition imports do not prove their statements. Root dependencies are prioritized.'))
 
 def research_package(tx,t):
     if not supported_task(t): raise HTTPException(409,'Unsupported task')
@@ -145,8 +145,8 @@ def research_package(tx,t):
     current_guide=get_guide(tx,problem['id'])
     guidance=dict(latest=current_guide,base_hash=current_guide['content_hash'],detail_url=PREFIX+'/api/v1/problems/'+problem['id']+'/research-guidance',file_url=PREFIX+'/api/v1/problems/'+problem['id']+'/research-guidance/file')
     synthesis_catalog=catalog(tx,problem['id'],PREFIX) if t['type']=='research_synthesis' else None
-    insight_catalog=recommend(tx,problem['id'],PREFIX,surface='task_packages',sample_size=EXPLORATION_CATALOG_SIZE if t['type']=='insight_explore' else CATALOG_SIZE)
-    return dict(research_focus=prompt_profiles.context(tx,t['problem_id'],PREFIX),lean_target=get_target(tx,target.get('insight_id',target['id'])) if t['type']=='lean_work' and target else None,research_guidance=guidance,synthesis_catalog=synthesis_catalog,collaboration_language='en',submission_language='en',historical_content_policy='Historical research remains in its original language. Submit all new explanatory prose in English; preserve mathematical notation, identifiers and original source titles.',research_policy=research_policy(problem),research_direction=t.get('research_direction'),completion_context=candidate_context,final_check_context=final_check,insight_catalog=insight_catalog,review_targets=[dict(insight_id=i,detail_url=PREFIX+'/api/v1/insights/'+i) for i in t.get('target_ids',[])],alternative_submission=alternative,repair_context=repair,problem=problem,goal=t.get('goal') or f"{t['type']} for {t.get('target_id') or problem['id']}",materials=materials,reviews=reviews,lean_environment=environment(PREFIX),lean_artifacts=code,prompt=prompt_for(t),submission=dict(method='POST',url=PREFIX+'/api/v1'+endpoint,schema=submission_schema,include_fields=['contributor_id','contributor_name','contributor_password','task_id','claim_token']))
+    insight_catalog=recommend(tx,problem['id'],PREFIX,surface='task_packages',sample_size=EXPLORATION_CATALOG_SIZE if t['type']=='insight_explore' else CATALOG_SIZE,focus_graph_id=t.get('research_focus_graph_id'))
+    return dict(research_focus=prompt_profiles.context(tx,t['problem_id'],PREFIX,task=t),lean_target=get_target(tx,target.get('insight_id',target['id'])) if t['type']=='lean_work' and target else None,research_guidance=guidance,synthesis_catalog=synthesis_catalog,collaboration_language='en',submission_language='en',historical_content_policy='Historical research remains in its original language. Submit all new explanatory prose in English; preserve mathematical notation, identifiers and original source titles.',research_policy=research_policy(problem),research_direction=t.get('research_direction'),completion_context=candidate_context,final_check_context=final_check,insight_catalog=insight_catalog,review_targets=[dict(insight_id=i,detail_url=PREFIX+'/api/v1/insights/'+i) for i in t.get('target_ids',[])],alternative_submission=alternative,repair_context=repair,problem=problem,goal=t.get('goal') or f"{t['type']} for {t.get('target_id') or problem['id']}",materials=materials,reviews=reviews,lean_environment=environment(PREFIX),lean_artifacts=code,prompt=prompt_for(t),submission=dict(method='POST',url=PREFIX+'/api/v1'+endpoint,schema=submission_schema,include_fields=['contributor_id','contributor_name','contributor_password','task_id','claim_token']))
 
 @app.get('/',response_class=HTMLResponse)
 def homepage():
@@ -272,7 +272,7 @@ def overview(id:str,response:Response):
 def health(): return dict(status='ok',storage='files',release=os.environ.get('APP_RELEASE','development'))
 
 @app.get('/api/v1/agent-docs',response_class=PlainTextResponse)
-def docs(profile:str|None=Query(None,pattern='^(standard|route03)$')):
+def docs(profile:str|None=Query(None,pattern='^(standard|route03|routes01_02)$')):
     text=prompt_profiles.notice(profile)+(BASE/'agent-docs/index.md').read_text()
     from apps.api.modules.migration import progress
     with store.transaction() as tx:phase=progress(tx)
@@ -280,7 +280,7 @@ def docs(profile:str|None=Query(None,pattern='^(standard|route03)$')):
     return prefix_agent_paths(text)
 
 @app.get('/api/v1/prompts/{type}',response_class=PlainTextResponse)
-def prompt(type:str,profile:str|None=Query(None,pattern='^(standard|route03)$')):
+def prompt(type:str,profile:str|None=Query(None,pattern='^(standard|route03|routes01_02)$')):
     if type not in ['insight_explore','insight_review','lean_work','research_synthesis','lean_target','lean_target_alignment']: raise HTTPException(404,'Unknown prompt')
     return prefix_agent_paths(prompt_profiles.text(type,requested=profile))
 
@@ -379,6 +379,7 @@ def claim(body:Claim):
                 record_dispatch(tx,t,options)
             if t['type']=='lean_target' and not active(tx):
                 tx.put('target_mode_dispatch',dict(id=t['problem_id'],last_mode=t.get('mode','register')))
+            prompt_profiles.assign(tx,t)
             token=secrets.token_urlsafe(32)
             if t['type'] in ('insight_explore',): t['research_direction']=assign_direction(need(tx,'problems',t['problem_id']))
             lease_seconds=1200 if t['type']=='lean_work' and t.get('mode')!='audit' else 3600
